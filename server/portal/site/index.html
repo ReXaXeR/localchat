@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LocalHub</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:#081f1c; color:#eef7fc; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background: radial-gradient(ellipse at 80% 0%, #24594d 0%, transparent 45%), #081f1c; }
+    main { max-width:900px; margin:0 auto; padding:32px 20px 72px; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+    .brand { font-weight:800; letter-spacing:.08em; color:#7be4c7; }
+    select { background:#103027; color:#eef7fc; border:1px solid #477381; border-radius:10px; padding:10px 12px; font:inherit; }
+    h1 { font-size:clamp(2.4rem,8vw,4.6rem); line-height:1.03; letter-spacing:-.055em; margin:72px 0 16px; }
+    .intro { color:#a6bfcc; font-size:1.1rem; line-height:1.55; max-width:630px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; margin-top:44px; }
+    .card { background:#12382f; border:1px solid #31594c; border-radius:20px; padding:26px; min-height:230px; display:flex; flex-direction:column; }
+    .card h2 { font-size:1.7rem; margin:8px 0 8px; }
+    .card p { color:#b2c6d0; line-height:1.45; flex:1; margin:0 0 24px; }
+    .badge { align-self:flex-start; font-size:.78rem; color:#80e3c6; letter-spacing:.04em; }
+    .card.offline .badge { color:#ffc279; }
+    .button { display:inline-block; text-align:center; text-decoration:none; font-weight:700; background:#79e2c3; color:#07202a; padding:13px 18px; border-radius:11px; }
+    .button[aria-disabled="true"] { background:#4a626d; color:#b9c9d0; pointer-events:none; }
+    .empty { margin-top:40px; color:#b2c6d0; }
+    footer { margin-top:50px; color:#819da9; font-size:.9rem; }
+  </style>
+</head>
+<body>
+<main>
+  <header><div class="brand">LOCALHUB</div><label><span id="lang-label">Язык</span> <select id="language" aria-label="Language"><option value="ru">Русский</option><option value="uk">Українська</option><option value="en">English</option></select></label></header>
+  <h1 id="title"></h1><p class="intro" id="intro"></p>
+  <div class="grid" id="services"></div><p class="empty" id="empty" hidden></p>
+  <footer id="footer"></footer>
+</main>
+<script>
+const copy = {
+  ru: { title:'Ваш локальный мир', intro:'Выберите сервис. Все страницы работают в этой сети без внешнего интернета.', language:'Язык', chat:'Чат', chatDesc:'Личные и групповые беседы, изображения и файлы.', kiwix:'Kiwix', kiwixDesc:'Книги и статьи из сохранённых ZIM-файлов.', skymap:'SkyMap', skymapDesc:'Офлайн-карта звёздного неба на основе Stellarium Web Engine.', open:'Открыть', stopped:'Остановлен', running:'Работает', empty:'Сервисы ещё не установлены. Откройте приложение LocalChat Сервер на телефоне.', footer:'Локальная сеть · HTTP без шифрования' },
+  uk: { title:'Ваш локальний світ', intro:'Оберіть сервіс. Усі сторінки працюють у цій мережі без зовнішнього інтернету.', language:'Мова', chat:'Чат', chatDesc:'Особисті та групові розмови, зображення й файли.', kiwix:'Kiwix', kiwixDesc:'Книги та статті зі збережених ZIM-файлів.', skymap:'SkyMap', skymapDesc:'Офлайн-карта зоряного неба на основі Stellarium Web Engine.', open:'Відкрити', stopped:'Зупинено', running:'Працює', empty:'Сервіси ще не встановлено. Відкрийте застосунок LocalChat Сервер на телефоні.', footer:'Локальна мережа · HTTP без шифрування' },
+  en: { title:'Your local world', intro:'Choose a service. Every page works on this network without external internet.', language:'Language', chat:'Chat', chatDesc:'Direct and group conversations, images and files.', kiwix:'Kiwix', kiwixDesc:'Books and articles from saved ZIM files.', skymap:'SkyMap', skymapDesc:'Offline star map based on Stellarium Web Engine.', open:'Open', stopped:'Stopped', running:'Running', empty:'No services installed yet. Open the LocalChat Server app on the phone.', footer:'Local network · Unencrypted HTTP' }
+};
+const picker = document.getElementById('language');
+picker.value = copy[localStorage.getItem('localhub-language')] ? localStorage.getItem('localhub-language') : 'ru';
+let services = [], offline = false;
+const lost = {ru:"Связь с сервером потеряна. Повторяем подключение…",uk:"Зв’язок із сервером втрачено. Повторюємо підключення…",en:"Connection lost. Reconnecting…"};
+const waiting = {ru:"Нужен ZIM-файл",uk:"Потрібен ZIM-файл",en:"Add a ZIM file"};
+function render() {
+  const lang = picker.value, t = copy[lang];
+  document.documentElement.lang = lang;
+  document.getElementById('lang-label').textContent = t.language;
+  document.getElementById('title').textContent = t.title;
+  document.getElementById('intro').textContent = t.intro;
+  document.getElementById('footer').textContent = t.footer;
+  const grid = document.getElementById('services'); grid.replaceChildren();
+  const installed = services.filter(s => s.installed);
+  document.getElementById('empty').hidden = installed.length !== 0;
+  document.getElementById('empty').textContent = offline ? lost[lang] : t.empty;
+  for (const service of installed) {
+    const card = document.createElement('section'); card.className = 'card' + (service.running ? '' : ' offline');
+    const badge = document.createElement('div'); badge.className='badge'; badge.textContent=service.waiting?waiting[lang]:service.running?t.running:t.stopped;
+    const title = document.createElement('h2'); title.textContent=t[service.id];
+    const desc = document.createElement('p'); desc.textContent=t[service.id+'Desc'];
+    const link = document.createElement('a'); link.className='button'; link.textContent=t.open;
+    if (service.running) link.href = 'http://' + location.hostname + ':' + service.port + '/';
+    if (!service.running) link.setAttribute('aria-disabled','true');
+    card.append(badge,title,desc,link); grid.append(card);
+  }
+}
+async function refresh() {
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),4000);
+  try {
+    const response=await fetch('/api/services',{cache:'no-store',signal:controller.signal});
+    if(!response.ok) throw Error();
+    const data=await response.json();
+    if(!Array.isArray(data)) throw Error();
+    services=data; offline=false;
+  } catch (_) { services=[]; offline=true; }
+  finally { clearTimeout(timer); setTimeout(refresh,5000); }
+  render();
+}
+picker.addEventListener('change',()=>{ localStorage.setItem('localhub-language',picker.value); render(); });
+refresh();
+</script>
+</body>
+</html>

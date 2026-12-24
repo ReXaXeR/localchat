@@ -1,0 +1,6 @@
+SkyMap v1.3.1 (offline sky map built on Stellarium Web Engine)
+Release: https://github.com/UMa-Technology/skymap/releases/tag/v1.3.1
+Source: https://github.com/UMa-Technology/skymap/tree/v1.3.1
+Source commit: 39c59004e5409feec5743ce24b82ecf933824ddb
+License: GNU AGPL v3 (see LICENSE-AGPL-3.0.txt)
+The LocalChat static HTTP server is in server/stellarium_web/main.go.
